@@ -389,21 +389,14 @@ class RaceResultsStream(F1Stream):
         ),
     ).to_dict()
 
-    @override
-    def get_child_context(self, record, context):
-        return {
-            **super().get_child_context(record, context),  # ty: ignore[invalid-argument-type]
-            "driverId": record["Driver"]["driverId"],
-        }
-
 
 class LapsStream(F1Stream):
     """Define laps stream."""
 
-    parent_stream_type = RaceResultsStream
+    parent_stream_type = RacesStream
     name = "laps"
     primary_keys = ("season", "round", "driverId", "number")
-    path = "/{season}/{round}/drivers/{driverId}/laps.json"
+    path = "/{season}/{round}/laps.json"
     records_jsonpath = "MRData.RaceTable.Races[*].Laps[*]"
 
     schema = th.PropertiesList(
@@ -422,6 +415,14 @@ class LapsStream(F1Stream):
             ),
         ),
     ).to_dict()
+
+    @override
+    def parse_response(self, response):
+        for lap in super().parse_response(response):
+            yield from (
+                lap | {"driverId": timing["driverId"], "Timings": [timing]}
+                for timing in lap["Timings"]
+            )
 
 
 class PitStopsStream(F1Stream):
