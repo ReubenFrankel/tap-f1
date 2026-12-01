@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from functools import cached_property
 
 from requests_cache import CachedSession
-from singer_sdk.exceptions import ConfigValidationError
+from singer_sdk.exceptions import ConfigValidationError, RetriableAPIError
 from singer_sdk.streams import RESTStream
 from typing_extensions import override
 
@@ -39,6 +39,22 @@ class F1Stream(RESTStream):
         # by 3.11-3.13 and refetch every response from the upstream API.
         headers["Accept-Encoding"] = "gzip, deflate"
         return headers
+
+    @override
+    def backoff_wait_generator(self):
+        expo = super().backoff_wait_generator()
+        next(expo)
+        exception = yield
+
+        while True:
+            if (
+                isinstance(exception, RetriableAPIError)
+                and exception.response is not None
+                and "Retry-After" in exception.response.headers
+            ):
+                exception = yield float(exception.response.headers["Retry-After"])
+            else:
+                exception = yield next(expo)
 
     @override
     def get_new_paginator(self):
