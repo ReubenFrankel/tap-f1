@@ -395,34 +395,23 @@ class LapsStream(F1Stream):
 
     parent_stream_type = RacesStream
     name = "laps"
-    primary_keys = ("season", "round", "driverId", "number")
+    primary_keys = ("season", "round", "number", "driverId")
     path = "/{season}/{round}/laps.json"
     records_jsonpath = "MRData.RaceTable.Races[*].Laps[*]"
 
     schema = th.PropertiesList(
         th.Property("season", th.StringType),
         th.Property("round", th.StringType),
-        th.Property("driverId", th.StringType),
         th.Property("number", th.StringType),
-        th.Property(
-            "Timings",
-            th.ArrayType(
-                th.ObjectType(
-                    th.Property("driverId", th.StringType),
-                    th.Property("position", th.StringType),
-                    th.Property("time", th.StringType),
-                ),
-            ),
-        ),
+        th.Property("driverId", th.StringType),
+        th.Property("position", th.StringType),
+        th.Property("time", th.StringType),
     ).to_dict()
 
     @override
     def parse_response(self, response):
         for lap in super().parse_response(response):
-            yield from (
-                lap | {"driverId": timing["driverId"], "Timings": [timing]}
-                for timing in lap["Timings"]
-            )
+            yield from (lap | timing for timing in lap.pop("Timings"))
 
 
 class PitStopsStream(F1Stream):
